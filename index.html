@@ -138,6 +138,8 @@
       <div id="posSpy"></div>
       <div class="mut" id="hdrStyle4" style="margin:12px 0 6px">STYLE 4 • SPY VWAP EVERY-TOUCH</div>
       <div id="posStyle4"></div>
+      <div class="mut" id="hdrSpxManual" style="margin:12px 0 6px">ALPHA SPX • MANUAL TRADES</div>
+      <div id="posSpxManual"></div>
       <div id="posOther"></div>
       <div id="posNone"></div>
       <div class="mut" style="margin:14px 0 6px">ORDERS WAITING TO FILL</div>
@@ -170,7 +172,20 @@
         <div id="cmdLog" class="mut">No commands yet today.</div>
       </div>
   </div>
-  <footer>Broker is ground truth · Paper account only · AlphaPilot</footer>
+  <div class="card">
+      <h2>ALPHA SPX — MANUAL TRADE</h2>
+      <div class="mut" style="margin-bottom:8px">Your hand trade. DAY limit at your MAX — fills only inside your band, never above it. No ladder: you manage it with the BE buttons, Swing and Close. Members copy your fill and your moves.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+        <label class="mut">Expiry<br><input type="date" id="spxExp" style="padding:7px"></label>
+        <label class="mut">Type<br><span style="display:flex;gap:5px"><button id="spxCall" class="on">CALL</button><button id="spxPut">PUT</button></span></label>
+        <label class="mut">Strike<br><span style="display:flex;gap:5px;align-items:center"><button id="spxDn" style="padding:7px 10px">−5</button><input type="number" id="spxStrike" step="5" style="width:90px;padding:7px"><button id="spxUp" style="padding:7px 10px">+5</button></span></label>
+        <label class="mut">Fill min<br><input type="number" id="spxLo" step="0.05" min="0" style="width:80px;padding:7px"></label>
+        <label class="mut">Fill max<br><input type="number" id="spxHi" step="0.05" min="0" style="width:80px;padding:7px"></label>
+        <label class="mut">Qty<br><input type="number" id="spxQty" step="1" min="1" max="50" value="1" style="width:60px;padding:7px"></label>
+        <button id="spxEnter" style="background:#14532d;border-color:#22c55e;color:#bbf7d0;padding:9px 16px">ENTER TRADE</button>
+      </div>
+    </div>
+    <footer>Broker is ground truth · Paper account only · AlphaPilot</footer>
 </div>
 
 <div id="modal"><div class="box">
@@ -248,29 +263,32 @@ function render(){
   else snapSuffix = ' · <span class="stale">STALE (' + Math.round(ageMin) + ' min)</span>';
   $("snapLine").innerHTML = "Snapshot " + fmtTime(SNAP.collectedAt) + snapSuffix;
   const g = SNAP.gateway||{};
-  const pa = (SNAP.systems||{}).postedAlerts||{}, pab = (SNAP.systems||{}).postedBearish||{}, pb = (SNAP.systems||{}).playbook||{};
+  const pa = (SNAP.systems||{}).postedAlerts||{}, pab = (SNAP.systems||{}).postedBearish||{}, pb = (SNAP.systems||{}).playbook||{}, sm = (SNAP.systems||{}).spxManual||{};
   $("dots").innerHTML =
     '<span class="dot">Gateway <b class="'+(g.status==="live"?"on":"off")+'">● '+(g.label||g.status||"—")+'</b></span>' +
     '<span class="dot">Bullish Alerts <b class="'+(pa.status==="running"?"on":"off")+'">● '+(pa.status||"—")+'</b></span>' +
     '<span class="dot">Bearish Alerts <b class="'+(pab.status==="running"?"on":"off")+'">● '+(pab.status||"—")+'</b></span>' +
-    '<span class="dot">Playbook <b class="'+(pb.status==="scanning"||pb.status==="idle"?"on":"off")+'">● '+(pb.status||"—")+'</b></span>';
+    '<span class="dot">Playbook <b class="'+(pb.status==="scanning"||pb.status==="idle"?"on":"off")+'">● '+(pb.status||"—")+'</b></span>' +
+    '<span class="dot">ALPHA SPX <b class="'+(sm.status==="running"?"on":"off")+'">● '+(sm.status||"—")+'</b></span>';
   const pos = SNAP.positions||[];
   const renderPos = list => list.length ? list.map(p =>
     '<div class="pos"><div><b>'+p.ticker+'</b> '+p.strike+p.right+' · exp '+p.expiry+' ×'+(+p.qty)+
     (p.adopted?' <span class="tag">adopted</span>':"")+(p.locked?' <span class="tag">locked</span>':"")+(p.swing?' <span class="tag">swing</span>':"")+
     '<br><span class="mut">'+(+p.entry).toFixed(2)+' → '+(+p.mark).toFixed(4)+(p.stopPx?' · stop '+p.stopPx:"")+' · in '+fmtTime(p.enteredAt)+'</span></div>'+
     '<div class="pl '+cls(p.unrealizedPnL)+'">'+money(p.unrealizedPnL)+'<span>'+(p.pnlPct>=0?"+":"")+p.pnlPct+'%</span>'+
-    '<span style="display:flex;gap:5px;margin-top:5px">'+((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button><button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
-    '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button></span></div></div>').join("")
+    '<span style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap">'+((["posted","postedBearish","playbook","spxManual","spyvwap","style4"].includes(p.style))?((p.style==="posted"||p.style==="postedBearish")?'<button data-be="'+p.occ+'" data-on="'+(p.beOn?1:0)+'" title="Early breakeven at +10% \u2014 this trade only" style="'+(p.beOn?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +10%</button>':"")+[10,20,50].map(pc=>'<button data-bepct="'+p.occ+'" data-pct="'+(pc/100)+'" title="Set this trade stop at entry +'+pc+'% \u2014 raise-only, this trade only" style="'+((p.bePct||0)>=pc?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE +'+pc+'%</button>').join("")+'<button data-bestop="'+p.occ+'" title="Stop at breakeven (entry) right now \u2014 this trade only" style="'+(p.beNow?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">BE Stop</button><button data-swing="'+p.occ+'" data-on="'+(p.swing?1:0)+'" title="Swing overnight \u2014 skip the 3:50 PM ET flatten, this trade only" style="'+(p.swing?'background:#713f12;border-color:#eab308;color:#fef08a':'')+'">Swing</button>':"")+((+p.qty)>1?'<button data-close1="'+p.occ+'">Close 1</button>':"")+
+    '<button data-close="'+p.occ+'">'+((+p.qty)>1?"Close all":"Close")+'</button>'+
+    '<span style="display:inline-flex;gap:4px;align-items:center"><input data-bracket-input="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell floor" value="'+(p.bracketFloor||"")+'" title="Sell bracket: a DAY limit sell for the FULL position rests at this floor — fills at the floor or better, never below" style="width:76px;padding:4px 6px;font-size:12px"><button data-bracket-set="'+p.occ+'" title="Rest the sell bracket at the floor in the box — tapping again with a new floor replaces the resting order" style="'+(p.bracketFloor?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SELL @ FLOOR</button>'+(p.bracketFloor?'<button data-bracket-cancel="'+p.occ+'" title="Cancel the resting sell bracket">✕ '+(+p.bracketFloor).toFixed(2)+'</button>':"")+'</span>'+(p.style==="spxManual"?'<span style="display:inline-flex;gap:4px;align-items:center"><input data-oco-sell="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Sell at" value="'+(p.oco&&p.oco.sellAt!=null?p.oco.sellAt:"")+'" title="OCO sell leg: a DAY limit sell for the FULL position at this price — fills at this price or better" style="width:70px;padding:4px 6px;font-size:12px"><input data-oco-stop="'+p.occ+'" type="number" step="0.05" min="0" placeholder="Stop at" value="'+(p.oco&&p.oco.stopAt!=null?p.oco.stopAt:"")+'" title="OCO stop leg: the engine watches the live price about every 2 seconds and market-sells if it touches this trigger" style="width:70px;padding:4px 6px;font-size:12px"><button data-oco-set="'+p.occ+'" title="Arm the OCO pair — one leg cancels the other; arming again with new numbers replaces the pair in place" style="'+(p.oco?'background:#14532d;border-color:#22c55e;color:#bbf7d0':'')+'">SET OCO</button>'+(p.oco?'<button data-oco-cancel="'+p.occ+'" title="Cancel both OCO legs">✕ OCO</button>':"")+'</span>':"")+'</span></div></div>').join("")
     : '';
   $("posPosted").innerHTML = renderPos(pos.filter(p=>p.style==="posted"));
   $("posPostedBearish").innerHTML = renderPos(pos.filter(p=>p.style==="postedBearish"));
   $("posPlaybook").innerHTML = renderPos(pos.filter(p=>p.style==="playbook"));
   $("posSpy").innerHTML = renderPos(pos.filter(p=>p.style==="spyvwap"));
   $("posStyle4").innerHTML = renderPos(pos.filter(p=>p.style==="style4"));
-  [["posted","posPosted","hdrPosted"],["postedBearish","posPostedBearish","hdrPostedBearish"],["playbook","posPlaybook","hdrPlaybook"],["spyvwap","posSpy","hdrSpy"],["style4","posStyle4","hdrStyle4"]].forEach(([st,bd,hd])=>{ const has=pos.some(p=>p.style===st); $(bd).style.display=has?"":"none"; $(hd).style.display=has?"":"none"; });
+  $("posSpxManual").innerHTML = renderPos(pos.filter(p=>p.style==="spxManual"));
+  [["posted","posPosted","hdrPosted"],["postedBearish","posPostedBearish","hdrPostedBearish"],["playbook","posPlaybook","hdrPlaybook"],["spyvwap","posSpy","hdrSpy"],["style4","posStyle4","hdrStyle4"],["spxManual","posSpxManual","hdrSpxManual"]].forEach(([st,bd,hd])=>{ const has=pos.some(p=>p.style===st); $(bd).style.display=has?"":"none"; $(hd).style.display=has?"":"none"; });
   $("posNone").innerHTML = pos.length ? "" : '<div class="mut" style="padding:6px 0">No open positions right now</div>';
-  const other = pos.filter(p=>p.style!=="posted"&&p.style!=="postedBearish"&&p.style!=="playbook"&&p.style!=="spyvwap"&&p.style!=="style4");
+  const other = pos.filter(p=>p.style!=="posted"&&p.style!=="postedBearish"&&p.style!=="playbook"&&p.style!=="spyvwap"&&p.style!=="style4"&&p.style!=="spxManual");
   $("posOther").innerHTML = other.length ? '<div class="mut" style="margin:12px 0 6px">UNASSIGNED</div>' + renderPos(other) : "";
   const oo = SNAP.openOrders||[];
   $("openOrders").innerHTML = oo.length ? oo.map(o =>
@@ -316,12 +334,61 @@ function render(){
          : "This trade goes back to the classic ladder rules \u2014 breakeven only at the +25% step.",
       {type:"be", occ:p.occ, on});
   });
+  document.querySelectorAll("[data-bepct]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bepct);
+    if(!p) return;
+    const pct = parseFloat(b.dataset.pct);
+    const stop = (+p.entry)*(1+pct);
+    confirmAction("BE stop at +"+Math.round(pct*100)+"% \u2014 " + p.ticker + " " + p.strike + p.right + "?",
+      "This trade only: its stop is set at " + stop.toFixed(2) + " (your entry " + (+p.entry).toFixed(2) + " + " + Math.round(pct*100) + "%), effective on the next check (about 30 seconds). Raise-only \u2014 a stop already higher than this stays where it is. On Bullish, Bearish and Playbook trades the ladder keeps managing on top; on an ALPHA SPX manual trade this stop is the management. Members holding a copy get the same stop-set.",
+      {type:"bepct", occ:p.occ, pct});
+  });
   document.querySelectorAll("[data-bestop]").forEach(b => b.onclick = () => {
     const p = pos.find(x=>x.occ===b.dataset.bestop);
     if(!p) return;
     confirmAction("Stop at breakeven \u2014 " + p.ticker + " " + p.strike + p.right + "?",
       "This trade only: its stop moves to your entry (" + (+p.entry).toFixed(2) + ") right now, and from there it can only move up \u2014 the ladder keeps ratcheting above it. If the price is already under your entry, the position sells at market on the next check (about 30 seconds). One-way: it cannot be turned back off.",
       {type:"bestop", occ:p.occ, on:true});
+  });
+  document.querySelectorAll("[data-bracket-set]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bracketSet);
+    if(!p) return;
+    const inp = document.querySelector('[data-bracket-input="'+p.occ+'"]');
+    const floor = inp ? parseFloat(inp.value) : NaN;
+    if(!(floor > 0)){ toast("Type a sell floor above 0 first — the bracket rests a limit sell at that price."); return; }
+    confirmAction((p.bracketFloor?"Replace":"Set") + " sell bracket — " + p.ticker + " " + p.strike + p.right + "?",
+      "A DAY limit sell for ALL " + (+p.qty) + " contract(s) rests at " + floor.toFixed(2) + " (paper). It fills at " + floor.toFixed(2) + " or better — never below. " + (p.bracketFloor ? "This replaces the resting bracket at " + (+p.bracketFloor).toFixed(2) + ". " : "") + "The system always wins: any stop, ladder exit or the 3:50 PM ET flatten cancels the bracket first and sells its way. Members holding a copy rest the same floor on theirs.",
+      {type:"bracketsell", occ:p.occ, floor});
+  });
+  document.querySelectorAll("[data-bracket-cancel]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.bracketCancel);
+    if(!p) return;
+    confirmAction("Cancel sell bracket — " + p.ticker + " " + p.strike + p.right + "?",
+      "The resting DAY limit sell at " + (+p.bracketFloor).toFixed(2) + " is pulled (paper). The position stays open under its normal rules, and members holding a copy pull theirs too.",
+      {type:"bracketsell_cancel", occ:p.occ});
+  });
+  document.querySelectorAll("[data-oco-set]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.ocoSet);
+    if(!p) return;
+    const sInp = document.querySelector('[data-oco-sell="'+p.occ+'"]');
+    const tInp = document.querySelector('[data-oco-stop="'+p.occ+'"]');
+    const sellAt = sInp && sInp.value !== "" ? parseFloat(sInp.value) : null;
+    const stopAt = tInp && tInp.value !== "" ? parseFloat(tInp.value) : null;
+    if(sellAt === null && stopAt === null){ toast("Type a Sell at and/or a Stop at price first — the OCO needs at least one leg."); return; }
+    if((sellAt !== null && !(sellAt > 0)) || (stopAt !== null && !(stopAt > 0))){ toast("OCO prices must be above 0."); return; }
+    const cmd = {type:"ocoset", occ:p.occ};
+    if(sellAt !== null) cmd.sellAt = sellAt;
+    if(stopAt !== null) cmd.stopAt = stopAt;
+    confirmAction((p.oco?"Replace":"Set") + " OCO — " + p.ticker + " " + p.strike + p.right + "?",
+      "One cancels the other (paper): " + (sellAt!==null ? "a DAY limit sell for ALL " + (+p.qty) + " contract(s) rests at " + sellAt.toFixed(2) : "no sell leg") + (sellAt!==null && stopAt!==null ? ", and " : "") + (stopAt!==null ? "a stop trigger at " + stopAt.toFixed(2) + " — watched about every 2 seconds on the live price; on a touch the sell leg is cancelled first, then everything market-sells" : "") + ". " + (p.oco ? "This REPLACES the armed pair — the old sell leg is cancelled first, so there is never a moment with two sell legs live. " : "") + "Members holding a copy arm the same pair on theirs.",
+      cmd);
+  });
+  document.querySelectorAll("[data-oco-cancel]").forEach(b => b.onclick = () => {
+    const p = pos.find(x=>x.occ===b.dataset.ocoCancel);
+    if(!p) return;
+    confirmAction("Cancel OCO — " + p.ticker + " " + p.strike + p.right + "?",
+      "Both legs are pulled (paper): the resting limit sell is cancelled and the stop watch ends. The position stays open under your hand management, and members holding a copy pull theirs too.",
+      {type:"ocounset", occ:p.occ});
   });
   document.querySelectorAll("[data-swing]").forEach(b => b.onclick = () => {
     const p = pos.find(x=>x.occ===b.dataset.swing);
@@ -336,6 +403,8 @@ function render(){
   const pausedPosted = pa.status === "paused";
   const pausedPostedB = pab.status === "paused";
   const pausedPb = pb.status === "paused";
+  const smx = (SNAP.systems||{}).spxManual||{};
+  const smxPaused = !!smx.paused;
   const sv = (SNAP.systems||{}).spyVwap||{};
   const s4 = (SNAP.systems||{}).style4||{};
   const svTag = sv.status === "running" ? "Running · paper"
@@ -357,16 +426,20 @@ function render(){
     '<div class="sys"><span><b>Style 3 — SPY VWAP Picture-Perfect</b>' + (sv.locked ? ' <span class="tag">🔒 LOCKED</span>' : '') + '<br><span class="mut">SPY options around VWAP — the selective one.<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + svTag2 + '</span></span>' +
     swHtml("spyVwap", svPaused) + '</div>' +
     '<div class="sys"><span><b>' + (s4.label||'Style 4 — SPY VWAP Every-Touch') + '</b>' + (s4.locked ? ' <span class="tag">🔒 LOCKED</span>' : ' <span class="tag">DRAFT</span>') + '<br><span class="mut">SPY options around VWAP — the active one.<br>Your call anytime: Close or Close 1 on any open position — your exit is never blocked<br>' + s4Tag + '</span></span>' +
-    swHtml("style4", s4Paused) + '</div>';
+    swHtml("style4", s4Paused) + '</div>' +
+    '<div class="sys"><span><b>ALPHA SPX — Manual</b><br><span class="mut">Your hand trades from the ticket above. OFF stops new tickets only \u2014 an open manual trade keeps its stops and the 3:50 PM ET flatten.</span></span>' +
+    swHtml("spxManual", smxPaused) + '</div>';
   document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => {
     const style = b.dataset.toggle;
-    const label = style==="posted" ? "Bullish Alerts" : style==="postedBearish" ? "Bearish Alerts" : style==="spyVwap" ? "Style 3 — SPY VWAP Picture-Perfect" : style==="style4" ? "Style 4 — SPY VWAP Every-Touch" : "Playbook VWAP Retest";
+    const label = style==="posted" ? "Bullish Alerts" : style==="postedBearish" ? "Bearish Alerts" : style==="spyVwap" ? "Style 3 — SPY VWAP Picture-Perfect" : style==="style4" ? "Style 4 — SPY VWAP Every-Touch" : style==="spxManual" ? "ALPHA SPX — Manual" : "Playbook VWAP Retest";
     const pausing = b.dataset.on === "1";
     const body = style==="postedBearish"
       ? (pausing ? "Only new bearish entries stop. The trader keeps running — open bearish positions keep their ladder exits, and Bullish Alerts are not touched."
                  : "Bearish entries open up again on the next ⭐ alert. The trader was never stopped.")
       : (style==="spyVwap"||style==="style4")
       ? (pausing ? "The style is switched OFF. It will not take trades — including Monday's start — until you turn it back ON." : "The style is ON and armed. It starts paper trading Monday after the live VWAP check passes.")
+      : style==="spxManual"
+      ? (pausing ? "New manual SPX tickets stop. An open manual trade is untouched — its stops and the 3:50 PM ET flatten keep running." : "Manual SPX tickets are accepted again.")
       : style==="playbook"
       ? (pausing ? "The scanner stops taking new Playbook VWAP Retest trades. Anything already open still closes safely — exits keep running." : "The scanner takes new Playbook trades again.")
       : (pausing ? "Only new bullish entries stop. The trader keeps running — open positions keep their ladder exits, and Bearish Alerts are not touched." : "Bullish entries open up again on the next ⭐ alert. The trader was never stopped.");
@@ -505,6 +578,23 @@ $("flattenBtn").onclick = () => {
   confirmAction("FLATTEN ALL — close every position?",
     "Market sell ALL " + n + " open position(s) at the broker (paper). This cannot be undone.", {type:"flatten"});
 };
+let spxRight = "C";
+if(!$("spxExp").value) $("spxExp").value = new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+$("spxCall").onclick = () => { spxRight = "C"; $("spxCall").classList.add("on"); $("spxPut").classList.remove("on"); };
+$("spxPut").onclick = () => { spxRight = "P"; $("spxPut").classList.add("on"); $("spxCall").classList.remove("on"); };
+$("spxDn").onclick = () => { const el = $("spxStrike"); el.value = Math.max(5, (parseFloat(el.value)||0) - 5); };
+$("spxUp").onclick = () => { const el = $("spxStrike"); el.value = (parseFloat(el.value)||0) + 5; };
+$("spxEnter").onclick = () => {
+  const expiry = $("spxExp").value, strike = parseFloat($("spxStrike").value),
+        lo = parseFloat($("spxLo").value), hi = parseFloat($("spxHi").value),
+        qty = parseInt($("spxQty").value, 10);
+  if(!expiry || !(strike>0) || !(lo>0) || !(hi>=lo) || !(qty>=1)){
+    toast("Check the ticket: expiry, strike, band (max \u2265 min) and qty."); return;
+  }
+  confirmAction("Enter SPX " + strike + spxRight + " \u00d7" + qty + "?",
+    "Expiry " + expiry + ". DAY limit at " + hi.toFixed(2) + " \u2014 fills only between " + lo.toFixed(2) + " and " + hi.toFixed(2) + ", never above. No ladder on this trade: you manage it with the BE buttons, Swing and Close. Members copy your fill.",
+    {type:"spx_enter", expiry, right:spxRight, strike, bandLo:lo, bandHi:hi, qty});
+};
 $("refreshBtn").onclick = async () => { toast("Refreshing…"); await loadSnap(); await loadCmdLog(); toast("Updated " + new Date().toLocaleTimeString()); };
 $("keyBtn").onclick = () => {
   const cur = token();
@@ -532,28 +622,59 @@ async function ghPut(path, data, sha, msg){
   if(!r.ok) throw new Error("GitHub write " + r.status);
   return r.json();
 }
+const RELAY = "https://alphapilot-live.thealphatradingpro.workers.dev";
+const STREAM_K = new URLSearchParams(location.search).get("k") || "";
 async function sendCommand(cmd, label){
   if(!token()){ toast("Set the command key first (🔑 button)."); return; }
   toast("Sending command…");
   const full = {id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), ts: new Date().toISOString(), status:"pending", ...cmd};
-  let lastErr = null;
-  for(let attempt = 1; attempt <= 5; attempt++){
+  // Fast lane first (2026-12-03 speed build): POST straight to the
+  // relay Worker on its workers.dev host (the custom domain is
+  // GitHub Pages — /cmd* does not exist there) — the commander is
+  // subscribed there and executes within ~1s, no GitHub round trip.
+  // Needs the stream key in the address (?k=); any failure falls
+  // back to the GitHub write. A relay POST that merely SUCCEEDS is
+  // not proof of delivery, though: the relay can accept a tap and
+  // strand it in its pending store when the commander's relay
+  // subscription is down (proven 2026-12-03, the 19:11Z tap: POST
+  // returned ok, /cmdstatus said "sent" forever, nothing executed,
+  // and the GitHub fallback never fired because the POST itself
+  // had "worked"). watchCommand therefore re-sends through GitHub
+  // if no result lands within a few seconds.
+  let viaRelay = false;
+  if(STREAM_K){
     try{
-      const {data, sha} = await ghGet("commands.json");
-      data.commands = data.commands || [];
-      if(data.commands.some(c => c.id === full.id)){ lastErr = null; break; }
-      data.commands.push(full);
-      await ghPut("commands.json", data, sha, "alphapilot command " + full.type);
-      lastErr = null;
-      break;
-    }catch(e){
-      lastErr = e;
-      await new Promise(res => setTimeout(res, 1200 * attempt));
-    }
+      const rc = await fetch(RELAY + "/cmd?k=" + encodeURIComponent(STREAM_K), {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(full), signal: AbortSignal.timeout(2500)});
+      viaRelay = rc.ok;
+    }catch(e){ viaRelay = false; }
   }
-  if(lastErr){ pill("bad", "✗ " + (label || cmd.type) + " — could not send: " + lastErr.message + " — tap again to retry."); return; }
-  fetch("https://purge.jsdelivr.net/gh/mankhem/alphapilot-data@data/commands.json").catch(()=>{});
-  watchCommand(full.id, label || cmd.type, cmd);
+  // The GitHub write, factored out: used at once when the relay
+  // refuses the tap, and by watchCommand when the relay accepted
+  // the tap but nobody executes it. Resolves to null on success
+  // (including "already there"), or to the last error.
+  const sendViaGitHub = async () => {
+    let lastErr = null;
+    for(let attempt = 1; attempt <= 5; attempt++){
+      try{
+        const {data, sha} = await ghGet("commands.json");
+        data.commands = data.commands || [];
+        if(data.commands.some(c => c.id === full.id)){ return null; }
+        data.commands.push(full);
+        await ghPut("commands.json", data, sha, "alphapilot command " + full.type);
+        fetch("https://purge.jsdelivr.net/gh/mankhem/alphapilot-data@data/commands.json").catch(()=>{});
+        return null;
+      }catch(e){
+        lastErr = e;
+        await new Promise(res => setTimeout(res, 1200 * attempt));
+      }
+    }
+    return lastErr;
+  };
+  if(!viaRelay){
+    const ghErr = await sendViaGitHub();
+    if(ghErr){ pill("bad", "✗ " + (label || cmd.type) + " — could not send — tap again.", 25000); return; }
+  }
+  watchCommand(full.id, label || cmd.type, cmd, viaRelay, viaRelay ? sendViaGitHub : null);
   setTimeout(loadCmdLog, 4000); setTimeout(loadCmdLog, 16000); setTimeout(()=>{loadCmdLog(); loadSnap();}, 32000);
 }
 let pillTimer = null;
@@ -566,7 +687,7 @@ function pill(state, msg, holdMs){
   if(pillTimer) clearTimeout(pillTimer);
   if(holdMs) pillTimer = setTimeout(()=>{ p.style.display = "none"; }, holdMs);
 }
-async function watchCommand(id, label, cmd){
+async function watchCommand(id, label, cmd, viaRelay, relayFallback){
   pill("wait", "⏳ " + label + " — sent, waiting for the engine…");
   let baseQty = null;
   if(cmd.type === "close" && SNAP && SNAP.positions){
@@ -574,16 +695,47 @@ async function watchCommand(id, label, cmd){
     baseQty = bp ? Math.abs(+bp.qty) : 0;
   }
   let result = null;
-  for(let i = 0; i < 40 && !result; i++){
-    await new Promise(r => setTimeout(r, 4000));
-    try{
-      const j = await fetchRepoFile("commands.json", CMDS_URL);
-      const c = (j.commands || []).find(x => x.id === id);
-      if(c && c.status === "done") result = c.result || "done";
-    }catch(e){}
-    loadCmdLog();
+  if(viaRelay){
+    // Relay: the commander posts the outcome back to the Worker —
+    // poll /cmdstatus at 1s (the GitHub/CDN watch below needs ~4s
+    // per look and a CDN purge on top). If ~8s pass with no result,
+    // the tap is stranded in the relay (see sendCommand): fire the
+    // SAME command (same id — the commanders dedupe by id) through
+    // the GitHub door as well, and watch both doors for the result.
+    let ghWatch = false;
+    for(let i = 0; i < 60 && !result; i++){
+      await new Promise(r => setTimeout(r, 1000));
+      try{
+        const r = await fetch(RELAY + "/cmdstatus?k=" + encodeURIComponent(STREAM_K) + "&id=" + encodeURIComponent(id), {cache:"no-store"});
+        const j = await r.json();
+        if(j.status === "done") result = j.result || "done";
+        else if(j.status === "failed") result = "FAILED: " + (j.result || "command failed");
+      }catch(e){}
+      if(!result && relayFallback && i === 7){
+        relayFallback().then(ghErr => { if(!ghErr) ghWatch = true; }).catch(()=>{});
+      }
+      if(!result && ghWatch && i % 4 === 3){
+        try{
+          const j = await fetchRepoFile("commands.json", CMDS_URL);
+          const c = (j.commands || []).find(x => x.id === id);
+          if(c && c.status === "done") result = c.result || "done";
+          else if(c && c.status === "failed") result = "FAILED: " + (c.result || "command failed");
+        }catch(e){}
+      }
+    }
+  } else {
+    for(let i = 0; i < 40 && !result; i++){
+      await new Promise(r => setTimeout(r, 4000));
+      try{
+        const j = await fetchRepoFile("commands.json", CMDS_URL);
+        const c = (j.commands || []).find(x => x.id === id);
+        if(c && c.status === "done") result = c.result || "done";
+        else if(c && c.status === "failed") result = "FAILED: " + (c.result || "command failed");
+      }catch(e){}
+      loadCmdLog();
+    }
   }
-  if(!result){ pill("wait", "⏳ " + label + " — still waiting. Check the command log below.", 20000); return; }
+  if(!result){ pill("bad", "✗ " + label + " — could not send — tap again.", 25000); return; }
   if(result.indexOf("FAILED") !== 0){ pill("ok", "✓ " + label + " — " + result, 20000); loadSnap(); return; }
   if(cmd.type === "close"){
     // Paper fills often land after the 30s window the commander watches.
